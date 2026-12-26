@@ -76,7 +76,8 @@ AGENT_HOOK_SOUND_MAP = {
 # ===== BASH COMMAND PATTERNS =====
 # Regex patterns to detect specific bash commands and map to special sounds
 BASH_PATTERNS = [
-    (r'git commit', "pretooluse-git-committing"),  # Git commits (anywhere in command)
+    # Git commits (anywhere in command), with global options such as -C <path> or -c <name>=<value> before the subcommand
+    (r'\bgit(?:\s+(?:-[Cc]\s+(?:"[^"]*"|\'[^\']*\'|\S+)|--?[\w-]+(?:=\S+)?))*\s+commit(?![\w-])', "pretooluse-git-committing"),
 ]
 
 def get_audio_player():
@@ -98,7 +99,7 @@ def get_audio_player():
             ["paplay"],           # PulseAudio (most common on modern Linux)
             ["aplay"],            # ALSA (fallback)
             ["ffplay", "-nodisp", "-autoexit"],  # FFmpeg (if installed)
-            ["mpg123", "-q"],     # mpg123 (if installed)
+            ["mpg123", "-q"],     # mpg123 (if installed, plays only the MP3 files)
         ]
 
         for player in players:
@@ -162,7 +163,10 @@ def play_sound(sound_name):
     # Try different audio formats
     # Note: paplay (PulseAudio) doesn't support MP3, so try WAV first
     # On Windows, only use WAV files to avoid PowerShell/COM issues
-    extensions = ['.wav'] if is_windows else ['.wav', '.mp3']
+    # aplay plays an MP3 as noise, and mpg123 cannot play WAV files
+    extensions = {
+        "WINDOWS": ['.wav'], "paplay": ['.wav'], "aplay": ['.wav'], "mpg123": ['.mp3']
+    }.get(audio_player[0], ['.wav', '.mp3'])
 
     for extension in extensions:
         file_path = sounds_dir / f"{sound_name}{extension}"
@@ -347,7 +351,7 @@ def log_hook_data(hook_data, agent_name=None):
 
         log_path = logs_dir / "hooks-log.jsonl"
         with open(log_path, "a", encoding="utf-8") as log_file:
-            log_file.write(json.dumps(log_entry, ensure_ascii=False, indent=2) + "\n")
+            log_file.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
     except Exception as e:
         # Fail silently, but print to stderr for visibility
         print(f"Failed to log hook_data: {e}", file=sys.stderr)

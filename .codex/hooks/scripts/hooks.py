@@ -75,7 +75,7 @@ def get_audio_player():
             ["paplay"],           # PulseAudio (most common on modern Linux)
             ["aplay"],            # ALSA (fallback)
             ["ffplay", "-nodisp", "-autoexit"],  # FFmpeg (if installed)
-            ["mpg123", "-q"],     # mpg123 (if installed)
+            ["mpg123", "-q"],     # mpg123 (if installed, plays only the MP3 files)
         ]
 
         for player in players:
@@ -126,7 +126,10 @@ def play_sound(sound_name):
     sounds_dir = hooks_dir / "sounds" / sound_name
 
     is_windows = audio_player[0] == "WINDOWS"
-    extensions = ['.wav'] if is_windows else ['.wav', '.mp3']
+    # aplay plays an MP3 as noise, and mpg123 cannot play WAV files
+    extensions = {
+        "WINDOWS": ['.wav'], "paplay": ['.wav'], "aplay": ['.wav'], "mpg123": ['.mp3']
+    }.get(audio_player[0], ['.wav', '.mp3'])
 
     for extension in extensions:
         file_path = sounds_dir / f"{sound_name}{extension}"
@@ -267,7 +270,7 @@ def log_hook_data(hook_data):
 
         log_path = logs_dir / "hooks-log.jsonl"
         with open(log_path, "a", encoding="utf-8") as log_file:
-            log_file.write(json.dumps(log_entry, ensure_ascii=False, indent=2) + "\n")
+            log_file.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
     except Exception as e:
         print(f"Failed to log hook_data: {e}", file=sys.stderr)
 
